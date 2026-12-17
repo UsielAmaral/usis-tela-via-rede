@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tela via rede</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  video { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  #aviso { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+           color: #ccc; font: 2.2rem sans-serif; text-align: center; pointer-events: none; }
+</style>
+</head>
+<body>
+<video id="v" autoplay muted playsinline></video>
+<div id="aviso">Conectando ao PC…</div>
+<script>
+var video = document.getElementById('v');
+var aviso = document.getElementById('aviso');
+var tentando = false;
+
+function mostrar(texto) { aviso.textContent = texto; aviso.style.display = texto ? 'flex' : 'none'; }
+
+function postar(caminho, dados) {
+  return fetch(caminho, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify(dados) })
+    .then(function (r) { if (!r.ok) throw new Error('PC respondeu ' + r.status); return r; });
+}
+
+function coletaCompleta(pc) {
+  return new Promise(function (ok) {
+    if (pc.iceGatheringState === 'complete') return ok();
+    pc.addEventListener('icegatheringstatechange', function () {
+      if (pc.iceGatheringState === 'complete') ok();
+    });
+    setTimeout(ok, 3000);
+  });
+}
+
+function tentarDeNovo(pc) {
+  if (pc) pc.close();
+  if (tentando) return;
+  tentando = true;
+  mostrar('Sem sinal do PC. Tentando de novo…');
+  setTimeout(function () { tentando = false; conectar(); }, 3000);
+}
+
+function conectar() {
+  var pc = new RTCPeerConnection();  // rede local: não precisa de servidor STUN
+  var fluxo = new MediaStream();  // imagem e som juntos
+  pc.ontrack = function (e) {
+    // pede ao navegador para exibir sem segurar quadros
+    try { e.receiver.playoutDelayHint = 0; } catch (x) {}
+    try { e.receiver.jitterBufferTarget = 0; } catch (x) {}
+    fluxo.addTrack(e.track);
+    video.srcObject = fluxo;
+  };
+  pc.onconnectionstatechange = function () {
+    if (pc.connectionState === 'connected') mostrar('');
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') tentarDeNovo(pc);
+  };
+  var id;
+  postar('/oferta', {})
+    .then(function (r) { return r.json(); })
+    .then(function (o) { id = o.id; return pc.setRemoteDescription({ type: 'offer', sdp: o.sdp }); })
+    .then(function () { return pc.createAnswer(); })
+    .then(function (a) { return pc.setLocalDescription(a); })
+    .then(function () { return coletaCompleta(pc); })
+    .then(function () { return postar('/resposta', { id: id, sdp: pc.localDescription.sdp }); })
+    .catch(function () { tentarDeNovo(pc); });
+}
+
+// tela cheia e som ao apertar OK no controle ou tocar na tela (o navegador só toca som após um clique)
+document.addEventListener('click', function () {
+  video.muted = false;
+  video.play().catch(function () {});
+  var el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen();
+});
+
+conectar();
+</script>
+</body>
+</html>

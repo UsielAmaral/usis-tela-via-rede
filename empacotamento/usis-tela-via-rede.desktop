@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tela via Rede
+Comment=Transmite a tela e o som do PC para a TV (FCast Receiver ou navegador)
+Exec=usis-tela-via-rede
+Icon=usis-tela-via-rede
+Terminal=true
+Categories=AudioVideo;Network;
+Keywords=tela;TV;Firestick;FCast;espelhar;cast;
