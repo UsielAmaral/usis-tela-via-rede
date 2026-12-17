@@ -224,7 +224,10 @@ class Janela(Adw.ApplicationWindow):
         self.set_content(self.toasts)
 
         # procurando
-        spin = Adw.Spinner(width_request=48, height_request=48)
+        if hasattr(Adw, "Spinner"):  # libadwaita 1.6+
+            spin = Adw.Spinner(width_request=48, height_request=48)
+        else:  # 1.5 (Ubuntu 24.04, Zorin 18, Mint 22)
+            spin = Gtk.Spinner(spinning=True, width_request=48, height_request=48, halign=Gtk.Align.CENTER)
         self.pilha.add_named(Adw.StatusPage(title="Procurando TVs…", child=spin,
                                             description="Buscando TVs com o FCast Receiver na rede."), "procurando")
 

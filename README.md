@@ -8,12 +8,12 @@ Sem FCast, qualquer navegador da rede serve (Silk, smart TV, celular, outro PC).
 
 | Seu sistema | Baixe |
 |---|---|
-| Ubuntu 24.10 ou mais novo (ex.: 26.04), Debian 13 | **[Instalador .deb](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede_0.2.0_all.deb)** |
-| Outras distribuições com GNOME 47 ou mais novo (Fedora 41+, Arch, openSUSE Tumbleweed…) | **[AppImage](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede-0.2.0-x86_64.AppImage)** |
+| Ubuntu 24.04 ou mais novo, Zorin OS 18, Mint 22, Debian 13 | **[Instalador .deb](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede_0.2.1_all.deb)** |
+| Outras distribuições com GNOME 46 ou mais novo (Fedora 40+, Arch, openSUSE Tumbleweed…) | **[AppImage](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede-0.2.1-x86_64.AppImage)** |
 
 Para computadores de 64 bits (Intel ou AMD). Todas as versões: [Releases](https://github.com/UsielAmaral/usis-tela-via-rede/releases).
 
-### Ubuntu e Debian (.deb)
+### Ubuntu, Zorin, Mint e Debian (.deb)
 
 1. Baixe o **Instalador .deb**.
 2. Abra a pasta **Downloads** e dê dois cliques no arquivo.
@@ -50,8 +50,7 @@ GStreamer com os plugins base, good, bad, ugly, `pipewire` e `nice`. Se faltar a
 
 Sem o FCast Receiver também funciona: abra no navegador da TV o endereço que o PC mostrar.
 
-**No PC:** Linux com GNOME no Wayland e libadwaita 1.6 ou mais nova (Ubuntu 24.10+, Debian 13, Fedora 41+), na mesma rede da TV.
-Ubuntu 24.04, Zorin OS 18 e Mint 22 ainda não são suportados: a libadwaita deles é mais antiga.
+**No PC:** Linux com GNOME no Wayland e libadwaita 1.5 ou mais nova (Ubuntu 24.04+, Zorin OS 18, Mint 22, Debian 13, Fedora 40+), na mesma rede da TV.
 
 ## Usar
 

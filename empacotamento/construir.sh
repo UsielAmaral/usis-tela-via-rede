@@ -1,7 +1,7 @@
 #!/bin/sh
 # Gera dist/*.deb e dist/*.AppImage. Uso: empacotamento/construir.sh [caminho do appimagetool]
 set -eu
-VERSAO=0.2.0
+VERSAO=0.2.1
 NOME=usis-tela-via-rede
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 EMP="$RAIZ/empacotamento"
@@ -29,7 +29,7 @@ Package: $NOME
 Version: $VERSAO
 Architecture: all
 Maintainer: Usiel Amaral
-Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.6), gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0, gir1.2-gst-plugins-bad-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-nice, gstreamer1.0-pipewire, avahi-daemon, xdg-desktop-portal
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.5), gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0, gir1.2-gst-plugins-bad-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-nice, gstreamer1.0-pipewire, avahi-daemon, xdg-desktop-portal
 Recommends: gstreamer1.0-plugins-extra
 Section: video
 Priority: optional
