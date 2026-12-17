@@ -4,14 +4,41 @@ Transmite a tela e o som do PC (Linux, GNOME Wayland) para a TV da rede local, s
 Se a TV tem o **FCast Receiver** (ex.: Fire TV Stick, Android TV), o PC a encontra sozinho e abre a tela nela.
 Sem FCast, qualquer navegador da rede serve (Silk, smart TV, celular, outro PC). Usa WebRTC, sem cadastro e sem nuvem.
 
-## Download
+## Instalar
 
-| Pacote | Para |
+| Seu sistema | Baixe |
 |---|---|
-| [**usis-tela-via-rede_0.2.0_all.deb**](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede_0.2.0_all.deb) | Ubuntu, Debian, Zorin, Mint (instala as dependências sozinho) |
-| [**usis-tela-via-rede-0.2.0-x86_64.AppImage**](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede-0.2.0-x86_64.AppImage) | Outras distros com GNOME (usa o GStreamer e o Python do sistema) |
+| Ubuntu 24.10 ou mais novo (ex.: 26.04), Debian 13 | **[Instalador .deb](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede_0.2.0_all.deb)** |
+| Outras distribuições com GNOME 47 ou mais novo (Fedora 41+, Arch, openSUSE Tumbleweed…) | **[AppImage](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede-0.2.0-x86_64.AppImage)** |
 
-Todas as versões: [Releases](https://github.com/UsielAmaral/usis-tela-via-rede/releases).
+Para computadores de 64 bits (Intel ou AMD). Todas as versões: [Releases](https://github.com/UsielAmaral/usis-tela-via-rede/releases).
+
+### Ubuntu e Debian (.deb)
+
+1. Baixe o **Instalador .deb**.
+2. Abra a pasta **Downloads** e dê dois cliques no arquivo.
+3. Clique em **Instalar** e digite sua senha. Os componentes de que ele precisa vêm junto.
+4. Abra **Tela via Rede** no menu de aplicativos.
+
+Se o arquivo abrir em outro programa, clique nele com o botão direito, escolha **Abrir com** e selecione a loja de programas.
+
+### Outras distribuições (AppImage)
+
+Sugerimos o **Gear Lever**, um programa gratuito que instala AppImages e os coloca no menu.
+
+1. Abra a loja de programas do seu sistema, procure por **Gear Lever** e instale. Se não encontrar, use a [página dele no Flathub](https://flathub.org/apps/it.mijorus.gearlever).
+2. Baixe o **AppImage** do Tela via Rede.
+3. Na pasta **Downloads**, clique no arquivo com o botão direito, escolha **Abrir com** e depois **Gear Lever**.
+4. Clique em **Desbloquear** e depois em **Mover para o menu das aplicações**.
+5. Abra **Tela via Rede** no menu de aplicativos.
+
+O AppImage leva só o programa e usa o que já está no sistema: Python 3 com PyGObject, GTK 4, libadwaita, Avahi e
+GStreamer com os plugins base, good, bad, ugly, `pipewire` e `nice`. Se faltar algum, instale pela loja de programas.
+
+### Desinstalar
+
+- **.deb:** abra a loja de programas, procure **Tela via Rede** entre os instalados e clique em remover.
+- **AppImage:** abra o Gear Lever, escolha **Tela via Rede** e clique em remover.
 
 ## Do que precisa
 
@@ -23,31 +50,8 @@ Todas as versões: [Releases](https://github.com/UsielAmaral/usis-tela-via-rede/
 
 Sem o FCast Receiver também funciona: abra no navegador da TV o endereço que o PC mostrar.
 
-**No PC:** Linux com GNOME no Wayland (Ubuntu 22.04 ou mais novo, Fedora, Zorin 17...), na mesma rede da TV.
-
-## Instalar
-
-**.deb (Ubuntu e derivados):**
-
-```bash
-sudo apt install ./usis-tela-via-rede_0.2.0_all.deb
-```
-
-Depois abra **Tela via Rede** no menu de aplicativos.
-
-**AppImage:**
-
-```bash
-chmod +x usis-tela-via-rede-0.2.0-x86_64.AppImage
-./usis-tela-via-rede-0.2.0-x86_64.AppImage
-```
-
-O AppImage leva só o programa. Precisa de GStreamer (com os plugins base, good, bad, ugly, `pipewire` e `nice`),
-Python 3 com PyGObject, GTK 4, libadwaita e Avahi. No Ubuntu, sem o .deb:
-
-```bash
-sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gst-plugins-bad-1.0 gstreamer1.0-nice gstreamer1.0-pipewire gstreamer1.0-plugins-ugly
-```
+**No PC:** Linux com GNOME no Wayland e libadwaita 1.6 ou mais nova (Ubuntu 24.10+, Debian 13, Fedora 41+), na mesma rede da TV.
+Ubuntu 24.04, Zorin OS 18 e Mint 22 ainda não são suportados: a libadwaita deles é mais antiga.
 
 ## Usar
 
