@@ -1,16 +1,4 @@
 #!/bin/sh
-# Usa o Python, o GStreamer e o PyGObject do sistema; o AppImage leva só o código.
+# Usa o Python, o GStreamer, o GTK4 e o PyGObject do sistema; o AppImage leva só o código.
 AQUI="$(dirname "$(readlink -f "$0")")"
-APP="$AQUI/usr/share/usis-tela-via-rede/app.py"
-# aberto por clique (sem terminal): abre um, porque a escolha da TV e o Ctrl+C são no terminal
-if [ ! -t 1 ] && [ -z "$TELA_NO_TERMINAL" ]; then
-  export TELA_NO_TERMINAL=1
-  for t in ptyxis kgx gnome-terminal konsole xfce4-terminal x-terminal-emulator xterm; do
-    command -v "$t" >/dev/null || continue
-    case "$t" in
-      ptyxis|kgx|gnome-terminal) exec "$t" -- "${APPIMAGE:-$0}" "$@" ;;
-      *) exec "$t" -e "${APPIMAGE:-$0}" "$@" ;;
-    esac
-  done
-fi
-exec python3 "$APP" "$@"
+exec python3 "$AQUI/usr/share/usis-tela-via-rede/app.py" "$@"

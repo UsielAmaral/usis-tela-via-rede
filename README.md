@@ -8,8 +8,8 @@ Sem FCast, qualquer navegador da rede serve (Silk, smart TV, celular, outro PC).
 
 | Pacote | Para |
 |---|---|
-| [**usis-tela-via-rede_0.1.0_all.deb**](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede_0.1.0_all.deb) | Ubuntu, Debian, Zorin, Mint (instala as dependências sozinho) |
-| [**usis-tela-via-rede-0.1.0-x86_64.AppImage**](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede-0.1.0-x86_64.AppImage) | Outras distros com GNOME (usa o GStreamer e o Python do sistema) |
+| [**usis-tela-via-rede_0.2.0_all.deb**](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede_0.2.0_all.deb) | Ubuntu, Debian, Zorin, Mint (instala as dependências sozinho) |
+| [**usis-tela-via-rede-0.2.0-x86_64.AppImage**](https://github.com/UsielAmaral/usis-tela-via-rede/releases/latest/download/usis-tela-via-rede-0.2.0-x86_64.AppImage) | Outras distros com GNOME (usa o GStreamer e o Python do sistema) |
 
 Todas as versões: [Releases](https://github.com/UsielAmaral/usis-tela-via-rede/releases).
 
@@ -30,34 +30,33 @@ Sem o FCast Receiver também funciona: abra no navegador da TV o endereço que o
 **.deb (Ubuntu e derivados):**
 
 ```bash
-sudo apt install ./usis-tela-via-rede_0.1.0_all.deb
+sudo apt install ./usis-tela-via-rede_0.2.0_all.deb
 ```
 
-Depois abra **Tela via Rede** no menu de aplicativos, ou rode `usis-tela-via-rede` no terminal.
+Depois abra **Tela via Rede** no menu de aplicativos.
 
 **AppImage:**
 
 ```bash
-chmod +x usis-tela-via-rede-0.1.0-x86_64.AppImage
-./usis-tela-via-rede-0.1.0-x86_64.AppImage
+chmod +x usis-tela-via-rede-0.2.0-x86_64.AppImage
+./usis-tela-via-rede-0.2.0-x86_64.AppImage
 ```
 
 O AppImage leva só o programa. Precisa de GStreamer (com os plugins base, good, bad, ugly, `pipewire` e `nice`),
-Python 3 com PyGObject e Avahi. No Ubuntu, sem o .deb:
+Python 3 com PyGObject, GTK 4, libadwaita e Avahi. No Ubuntu, sem o .deb:
 
 ```bash
-sudo apt install python3-gi gir1.2-gst-plugins-bad-1.0 gstreamer1.0-nice gstreamer1.0-pipewire gstreamer1.0-plugins-ugly
+sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gst-plugins-bad-1.0 gstreamer1.0-nice gstreamer1.0-pipewire gstreamer1.0-plugins-ugly
 ```
 
 ## Usar
 
 1. Na TV, abra o **FCast Receiver** e deixe-o na tela.
-2. No PC, abra o **Tela via Rede**. Ele abre num terminal.
+2. No PC, abra o **Tela via Rede**: ele procura as TVs. Escolha a TV na lista e clique em **Transmitir**.
 3. Na janela do GNOME, escolha o monitor e clique em **Compartilhar**. A tela e o som abrem na TV.
-   Com várias TVs, digite o número da TV no terminal.
-4. Para parar, feche o terminal ou aperte **Ctrl+C** (o player fecha na TV).
+4. Para parar, clique em **Parar transmissão** ou feche a janela (o player fecha na TV).
 
-**Sem FCast:** o terminal mostra um endereço (ex.: `http://192.168.1.102:8080`). Abra-o no navegador
+**Sem FCast:** escolha **Navegador da TV**. A janela mostra um endereço (ex.: `http://192.168.1.102:8080`). Abra-o no navegador
 da TV e clique (ou aperte OK) para entrar em tela cheia e ligar o som.
 
 O som transmitido é o que toca na saída de som padrão do PC.

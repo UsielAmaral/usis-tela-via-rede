@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""Transmite a tela do PC para qualquer navegador da rede local (TV, Firestick, celular).
+"""Tela via Rede: transmite a tela e o som do PC para a TV (FCast Receiver) ou para o navegador.
 
-Uso: python3 app.py   (Ctrl+C encerra)
-TELA_TESTE=1 python3 app.py   usa uma imagem e um som de teste em vez da tela.
-TELA_SEM_SOM=1 python3 app.py   transmite só a imagem.
-
-Se houver uma TV com o FCast Receiver na rede, a tela abre nela sozinha.
-Sem FCast, basta abrir no navegador da TV o endereço mostrado.
+App gráfico (GTK4 + libadwaita). Variáveis para testes:
+TELA_TESTE=1  usa uma imagem e um som de teste em vez da tela.
+TELA_SEM_SOM=1  transmite só a imagem.
 """
+import errno
 import ipaddress
 import json
 import os
@@ -17,16 +15,21 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import fcast
-from transmissao import (FONTE_AUDIO, FONTE_AUDIO_TESTE, FONTE_TESTE, Transmissao,  # noqa: F401
-                         descricao, fonte_tela, pt_h264, pt_opus, Gst)
-from gi.repository import GLib, GLibUnix
+import gi
 
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+import fcast  # noqa: E402
+from transmissao import (FONTE_AUDIO, FONTE_AUDIO_TESTE, FONTE_TESTE, Transmissao,  # noqa: E402,F401
+                         descricao, fonte_tela, pt_h264, pt_opus, Gst)
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
+
+APP_ID = "io.github.usielamaral.TelaViaRede"
+ICONE = "usis-tela-via-rede"
 PORTA = int(os.environ.get("TELA_PORTA", "8080"))
 TESTE = os.environ.get("TELA_TESTE")
 AUDIO = None if os.environ.get("TELA_SEM_SOM") else (FONTE_AUDIO_TESTE if TESTE else FONTE_AUDIO)
 PAGINA = (Path(__file__).parent / "web" / "index.html").read_bytes()
-loop = GLib.MainLoop()
 
 
 class Receptores:
@@ -78,13 +81,19 @@ class Receptores:
             tr = self.atual[1]
         tr.resposta(sdp)
 
+    def parar(self):
+        with self.trava:
+            atual, self.atual = self.atual, None
+        if atual:
+            atual[1].parar()
+
     def _fim(self, tr):
         with self.trava:
             if self.atual and self.atual[1] is tr:
                 self.atual = None
 
 
-def criar_servidor(receptores):
+def criar_servidor(receptores, avisar):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
@@ -132,13 +141,13 @@ def criar_servidor(receptores):
             try:
                 if self.path == "/whep":
                     # receptor WHEP (ex.: FCast Receiver): ele oferece, o PC responde
-                    print(f"Receptor WHEP pedindo a tela: {self.client_address[0]}", flush=True)
+                    avisar(f"TV conectada: {self.client_address[0]}")
                     ident, sdp = receptores.novo_whep(self._ler("application/sdp").decode())
                     self._enviar(201, "application/sdp", sdp.encode(), [("Location", f"/whep/{ident}")])
                     return
                 dados = self._json()
                 if self.path == "/oferta":
-                    print(f"Receptor pedindo a tela: {self.client_address[0]}", flush=True)
+                    avisar(f"Navegador conectado: {self.client_address[0]}")
                     ident, sdp = receptores.novo()
                     self._enviar(200, "application/json", json.dumps({"id": ident, "sdp": sdp}).encode())
                 elif self.path == "/resposta":
@@ -174,69 +183,250 @@ def ip_local():
     return s.getsockname()[0]
 
 
-def escolher_tv():
-    try:
-        tvs = fcast.descobrir()
-    except OSError as e:
-        print(e, flush=True)
-        return None
-    if len(tvs) <= 1:
-        return tvs[0] if tvs else None
-    for i, (nome, ip, _porta) in enumerate(tvs, 1):
-        print(f"  {i}. {nome} ({ip})")
-    while True:
-        r = input("Número da TV (Enter = nenhuma): ").strip()
-        if not r:
-            return None
-        if r.isdigit() and 1 <= int(r) <= len(tvs):
-            return tvs[int(r) - 1]
+def em_segundo_plano(tarefa, pronto):
+    """Roda tarefa() numa thread e entrega o resultado a pronto(resultado, erro) na thread da janela."""
+    def rodar():
+        ctx = GLib.MainContext.new()
+        ctx.push_thread_default()  # D-Bus do Avahi entrega os sinais neste contexto, não no da janela
+        try:
+            r, e = tarefa(), None
+        except (OSError, GLib.Error) as ex:
+            r, e = None, ex
+        finally:
+            ctx.pop_thread_default()
+        GLib.idle_add(lambda: pronto(r, e) and False)
+    threading.Thread(target=rodar, daemon=True).start()
 
 
-def abrir_na_tv(tv):
-    nome, ip, porta = tv
-    try:
-        em = fcast.Emissor(ip, porta)
-        em.tocar(f"http://{em.ip_local()}:{PORTA}/whep")
-    except OSError as e:
-        print(f"Não consegui falar com {nome}: {e}", flush=True)
-        return None
-    print(f"Abrindo a tela em {nome} ({ip})...", flush=True)
-    # o receptor só abre o player com o app em primeiro plano; em segundo plano ele trava até forçar a parada
-    print("Se a TV não abrir, deixe o FCast Receiver aberto na tela (ou force a parada dele) e rode de novo.", flush=True)
-    return em
+def mensagem_erro(e):
+    if isinstance(e, OSError) and e.errno == errno.EADDRINUSE:
+        return f"A porta {PORTA} já está em uso. Feche a outra cópia do Tela via Rede e tente de novo."
+    return getattr(e, "message", None) or str(e)
 
 
-def main():
-    Gst.init(None)
-    if TESTE:
-        def nova_fonte():
-            return FONTE_TESTE
-    else:
-        from portal import Portal
-        portal = Portal(lambda: (print("Captura encerrada pelo GNOME."), loop.quit()))
-        fd, no = portal.abrir()
+class Janela(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Tela via Rede", default_width=480, default_height=600)
+        self.tvs, self.opcoes = [], []
+        self.portal = self.fd = self.receptores = self.servidor = self.emissor = None
+        self.ativa = False
 
-        def nova_fonte():
-            # cada receptor recebe uma cópia própria do acesso à captura
-            return fonte_tela(os.dup(fd), no)
+        self.toasts = Adw.ToastOverlay()
+        vista = Adw.ToolbarView()
+        cab = Adw.HeaderBar()
+        self.btn_procurar = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Procurar TVs de novo")
+        self.btn_procurar.connect("clicked", lambda *_: self.procurar())
+        cab.pack_start(self.btn_procurar)
+        vista.add_top_bar(cab)
+        self.pilha = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        vista.set_content(self.pilha)
+        self.toasts.set_child(vista)
+        self.set_content(self.toasts)
 
-    criar_servidor(Receptores(nova_fonte))
-    print("Procurando TVs com FCast...", flush=True)
-    tv = escolher_tv()
-    em = abrir_na_tv(tv) if tv else None
-    if not em:
-        print(f"\nNenhuma TV com FCast. Abra no navegador da TV:  http://{ip_local()}:{PORTA}", flush=True)
-    print("Ctrl+C encerra.", flush=True)
-    for sinal in (2, 15):  # SIGINT, SIGTERM
-        GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, sinal, loop.quit)
-    loop.run()
-    if em:
-        em.parar()
-    print("Transmissão encerrada.")
+        # procurando
+        spin = Adw.Spinner(width_request=48, height_request=48)
+        self.pilha.add_named(Adw.StatusPage(title="Procurando TVs…", child=spin,
+                                            description="Buscando TVs com o FCast Receiver na rede."), "procurando")
+
+        # escolher
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18,
+                        margin_top=24, margin_bottom=24, margin_start=12, margin_end=12)
+        caixa.append(Gtk.Label(label="Onde mostrar a tela?", css_classes=["title-2"]))
+        caixa.append(Gtk.Label(label="Escolha e clique em Transmitir. O GNOME vai perguntar qual monitor compartilhar.",
+                               wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label"]))
+        self.lista = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+        caixa.append(self.lista)
+        self.btn_transmitir = Gtk.Button(label="Transmitir", halign=Gtk.Align.CENTER,
+                                         css_classes=["pill", "suggested-action"])
+        self.btn_transmitir.connect("clicked", lambda *_: self.transmitir())
+        caixa.append(self.btn_transmitir)
+        self.pilha.add_named(Gtk.ScrolledWindow(child=Adw.Clamp(child=caixa, maximum_size=480),
+                                                hscrollbar_policy=Gtk.PolicyType.NEVER), "escolher")
+
+        # transmitindo
+        corpo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, halign=Gtk.Align.CENTER)
+        self.endereco = Gtk.Label(selectable=True, css_classes=["title-2"], visible=False)
+        corpo.append(self.endereco)
+        self.conexao = Gtk.Label(css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER)
+        corpo.append(self.conexao)
+        self.btn_parar = Gtk.Button(label="Parar transmissão", halign=Gtk.Align.CENTER,
+                                    css_classes=["pill", "destructive-action"])
+        self.btn_parar.connect("clicked", lambda *_: self.parar())
+        corpo.append(self.btn_parar)
+        self.status = Adw.StatusPage(icon_name="video-display-symbolic", child=corpo)
+        self.pilha.add_named(self.status, "transmitindo")
+
+        self.connect("close-request", lambda *_: self._encerrar(esperar=True) or False)
+        self.procurar()
+
+    # --- telas ---
+    def avisar(self, texto):
+        self.toasts.add_toast(Adw.Toast(title=texto, timeout=5))
+
+    def alerta(self, titulo, texto):
+        d = Adw.AlertDialog(heading=titulo, body=texto)
+        d.add_response("ok", "OK")
+        d.present(self)
+
+    def _estado(self, titulo, descricao, endereco=None, parar=True):
+        self.status.set_title(titulo)
+        self.status.set_description(descricao)
+        self.endereco.set_visible(bool(endereco))
+        self.endereco.set_label(endereco or "")
+        self.conexao.set_label("")
+        self.btn_parar.set_visible(parar)
+        self.btn_procurar.set_sensitive(False)
+        self.pilha.set_visible_child_name("transmitindo")
+
+    def _voltar(self):
+        self.btn_procurar.set_sensitive(True)
+        self.btn_transmitir.set_sensitive(True)
+        self.pilha.set_visible_child_name("escolher")
+
+    # --- procurar TVs ---
+    def procurar(self):
+        self.btn_procurar.set_sensitive(False)
+        self.pilha.set_visible_child_name("procurando")
+        em_segundo_plano(fcast.descobrir, self._achou)
+
+    def _achou(self, tvs, erro):
+        self.tvs = tvs or []
+        self.lista.remove_all()
+        self.opcoes = []
+        grupo = None
+        itens = [(nome, f"TV com FCast · {ip}") for nome, ip, _p in self.tvs]
+        itens.append(("Navegador da TV", "Abrir um endereço no navegador de qualquer aparelho da rede"))
+        for titulo, sub in itens:
+            marca = Gtk.CheckButton(group=grupo)
+            grupo = grupo or marca
+            linha = Adw.ActionRow(title=titulo, subtitle=sub, activatable_widget=marca)
+            linha.add_prefix(marca)
+            self.lista.append(linha)
+            self.opcoes.append(marca)
+        self.opcoes[0].set_active(True)
+        self._voltar()
+        if erro:
+            self.avisar(f"Não consegui procurar TVs: {mensagem_erro(erro)}")
+        elif not self.tvs:
+            self.avisar("Nenhuma TV com FCast na rede.")
+
+    # --- transmitir ---
+    def transmitir(self):
+        self.btn_transmitir.set_sensitive(False)
+        escolha = next(i for i, m in enumerate(self.opcoes) if m.get_active())
+        tv = self.tvs[escolha] if escolha < len(self.tvs) else None
+        self._estado("Escolha o monitor", "Na janela do GNOME, escolha o monitor e clique em Compartilhar.",
+                     parar=False)
+        GLib.idle_add(lambda: self._iniciar(tv) and False)
+
+    def _iniciar(self, tv):
+        try:
+            if TESTE:
+                def nova_fonte():
+                    return FONTE_TESTE
+            else:
+                from portal import Cancelado, Portal
+                self.portal = Portal(lambda: GLib.idle_add(lambda: self._captura_fechada() and False))
+                try:
+                    fd, no = self.portal.abrir()
+                    self.fd = fd
+                except Cancelado as e:
+                    self._encerrar()
+                    self._voltar()
+                    self.avisar(str(e))
+                    return
+
+                def nova_fonte():
+                    # cada receptor recebe uma cópia própria do acesso à captura
+                    return fonte_tela(os.dup(fd), no)
+            self.receptores = Receptores(nova_fonte)
+            self.servidor = criar_servidor(self.receptores, lambda t: GLib.idle_add(
+                lambda: self.conexao.set_label(t) and False))
+        except (OSError, GLib.Error) as e:
+            self._encerrar()
+            self._voltar()
+            self.alerta("Não foi possível transmitir", mensagem_erro(e))
+            return
+        self.ativa = True
+        if not tv:
+            self._modo_navegador()
+            return
+        nome, ip, porta = tv
+        self._estado(f"Abrindo em {nome}…", "Chamando o FCast Receiver da TV.", parar=True)
+
+        def chamar():
+            em = fcast.Emissor(ip, porta)
+            try:
+                em.tocar(f"http://{em.ip_local()}:{PORTA}/whep")
+            except OSError:
+                em.parar()
+                raise
+            return em
+        em_segundo_plano(chamar, lambda em, erro: self._tv_respondeu(nome, em, erro))
+
+    def _tv_respondeu(self, nome, em, erro):
+        if not self.ativa:  # parou enquanto chamava a TV
+            if em:
+                threading.Thread(target=em.parar, daemon=True).start()
+            return
+        if erro:
+            self._modo_navegador()
+            self.avisar(f"Não consegui falar com {nome}: {mensagem_erro(erro)}")
+            return
+        self.emissor = em
+        # o receptor só abre o player com o app em primeiro plano; em segundo plano ele trava até forçar a parada
+        self._estado(f"Transmitindo para {nome}",
+                     "Se a TV não abrir, deixe o FCast Receiver aberto na tela da TV "
+                     "(ou force a parada dele), pare e transmita de novo.")
+
+    def _modo_navegador(self):
+        self._estado("Transmitindo", "Abra este endereço no navegador da TV:",
+                     endereco=f"http://{ip_local()}:{PORTA}")
+
+    def parar(self):
+        self._encerrar()
+        self._voltar()
+
+    def _captura_fechada(self):
+        if self.ativa:
+            self.parar()
+            self.avisar("Captura encerrada pelo GNOME.")
+
+    def _encerrar(self, esperar=False):
+        self.ativa = False
+        em, self.emissor = self.emissor, None
+        if em:
+            if esperar:
+                em.parar()
+            else:
+                threading.Thread(target=em.parar, daemon=True).start()
+        if self.receptores:
+            self.receptores.parar()
+            self.receptores = None
+        if self.servidor:
+            self.servidor.shutdown()
+            self.servidor.server_close()
+            self.servidor = None
+        if self.portal:
+            self.portal.fechar()
+            self.portal = None
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID)
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        Gst.init(None)
+        Gtk.Window.set_default_icon_name(ICONE)
+
+    def do_activate(self):
+        (self.get_active_window() or Janela(self)).present()
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except OSError as e:
-        raise SystemExit(f"Não foi possível iniciar: {e}")
+    raise SystemExit(App().run(None))

@@ -36,7 +36,7 @@ def descobrir(segundos=3):
     except GLib.Error as e:
         bus.signal_unsubscribe(sub)
         raise OSError(f"Avahi indisponível: {e.message}")
-    ctx = GLib.MainContext.default()
+    ctx = GLib.MainContext.ref_thread_default()  # a janela chama de outra thread
     fim = time.monotonic() + segundos
     while time.monotonic() < fim:
         ctx.iteration(False)
